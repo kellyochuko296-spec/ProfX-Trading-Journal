@@ -9,7 +9,7 @@ from telegram.ext import (
 )
 
 TOKEN = os.getenv("BOT_TOKEN")
-DATA_FILE = "journal.json"
+DATA_FILE = "/data/journal.json"
 
 STARTING_CAPITAL = 20000
 TARGET = 1000000
