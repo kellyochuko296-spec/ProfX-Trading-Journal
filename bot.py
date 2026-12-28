@@ -11,7 +11,6 @@ from urllib.parse import parse_qsl
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
-
 from telegram import (
     Update,
     KeyboardButton,
@@ -20,7 +19,6 @@ from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
-
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -30,20 +28,19 @@ from telegram.ext import (
     filters,
 )
 
-# ==================================
+# ==========================================
 # CONFIGURATION
-# ==================================
+# ==========================================
 
 TOKEN = os.getenv("BOT_TOKEN")
 PORT = int(os.getenv("PORT", "8080"))
 
 OWNER_ID = 8296807178
 
-STARTING_BALANCE = 20000
-TARGET = 1000000
+STARTING_BALANCE = 20000.0
+TARGET = 1000000.0
 
 DB = "journal.db"
-
 WEBAPP_URL = "https://profx-trading-journal.fadehost.app"
 
 SYMBOL, SIDE, RESULT, CURRENCY, RATE, AMOUNT, MISTAKE, NOTE = range(8)
@@ -51,9 +48,9 @@ SYMBOL, SIDE, RESULT, CURRENCY, RATE, AMOUNT, MISTAKE, NOTE = range(8)
 web = FastAPI()
 
 
-# ==================================
+# ==========================================
 # DATABASE
-# ==================================
+# ==========================================
 
 def connect():
     conn = sqlite3.connect(DB, timeout=30)
@@ -67,15 +64,15 @@ def setup():
     conn.execute("""
         CREATE TABLE IF NOT EXISTS trades (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            date TEXT,
-            symbol TEXT,
-            side TEXT,
-            result TEXT,
-            currency TEXT,
-            amount REAL,
-            rate REAL,
-            naira REAL,
+            user_id INTEGER NOT NULL,
+            date TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            side TEXT NOT NULL,
+            result TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            amount REAL NOT NULL,
+            rate REAL NOT NULL,
+            naira REAL NOT NULL,
             mistake TEXT,
             note TEXT
         )
@@ -102,9 +99,9 @@ def get_balance(user_id):
     return STARTING_BALANCE + net
 
 
-# ==================================
-# TELEGRAM AUTHENTICATION
-# ==================================
+# ==========================================
+# ACCESS CONTROL
+# ==========================================
 
 def verify_telegram(init_data):
 
@@ -140,7 +137,6 @@ def verify_telegram(init_data):
             return False
 
         auth_date = int(data["auth_date"])
-
         now = datetime.now(timezone.utc).timestamp()
 
         if now - auth_date > 86400 or auth_date > now + 60:
@@ -163,9 +159,16 @@ def authorised(init_data):
         )
 
 
-# ==================================
+def owner_only(update):
+
+    user = update.effective_user
+
+    return bool(user and user.id == OWNER_ID)
+
+
+# ==========================================
 # WEBSITE DASHBOARD
-# ==================================
+# ==========================================
 
 @web.get("/", response_class=HTMLResponse)
 async def home():
@@ -173,179 +176,107 @@ async def home():
     return HTMLResponse(r"""<!DOCTYPE html>
 <html>
 <head>
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>PROF.X Private Journal</title>
-
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
-
-* {
-    box-sizing: border-box;
+*{box-sizing:border-box}
+body{
+    margin:0;
+    background:#090b10;
+    color:#f4f4f5;
+    font-family:Arial,sans-serif;
+    padding:22px;
 }
-
-body {
-    margin: 0;
-    background: #090b10;
-    color: #f4f4f5;
-    font-family: Arial, sans-serif;
-    padding: 22px;
+.wrap{max-width:650px;margin:auto}
+.brand{
+    font-size:13px;
+    letter-spacing:4px;
+    color:#a1a1aa;
 }
-
-.wrap {
-    max-width: 650px;
-    margin: auto;
+h1{font-size:29px;margin:12px 0 5px}
+.sub{color:#9295a1;font-size:13px}
+.main{
+    background:#151923;
+    border:1px solid #292e3a;
+    padding:23px;
+    border-radius:18px;
+    margin-top:24px;
 }
-
-.brand {
-    font-size: 13px;
-    letter-spacing: 4px;
-    color: #a1a1aa;
+.amount{font-size:32px;font-weight:bold;margin-top:10px}
+.track{
+    height:9px;
+    background:#303543;
+    border-radius:20px;
+    overflow:hidden;
+    margin:18px 0 8px;
 }
-
-h1 {
-    font-size: 29px;
-    margin: 12px 0 5px;
+.fill{height:100%;background:#54d69b;width:0}
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-top:15px;
 }
-
-.sub {
-    color: #9295a1;
-    font-size: 13px;
+.box{
+    background:#151923;
+    border:1px solid #292e3a;
+    padding:17px;
+    border-radius:14px;
 }
-
-.main {
-    background: #151923;
-    border: 1px solid #292e3a;
-    padding: 23px;
-    border-radius: 18px;
-    margin-top: 24px;
+.value{font-size:19px;font-weight:bold;margin-top:8px}
+.small{font-size:11px;color:#9295a1;letter-spacing:1px}
+.section{margin-top:27px;font-weight:bold;font-size:18px}
+.trade{
+    background:#151923;
+    border:1px solid #292e3a;
+    border-radius:12px;
+    padding:14px;
+    margin-top:10px;
+    font-size:13px;
+    line-height:1.7;
 }
-
-.amount {
-    font-size: 32px;
-    font-weight: bold;
-    margin-top: 10px;
+button{
+    background:#54d69b;
+    color:#08110d;
+    border:0;
+    padding:15px;
+    border-radius:10px;
+    font-weight:bold;
+    width:100%;
+    margin-top:15px;
+    font-size:14px;
 }
-
-.track {
-    height: 9px;
-    background: #303543;
-    border-radius: 20px;
-    overflow: hidden;
-    margin: 18px 0 8px;
+button:disabled{opacity:.6}
+input,select,textarea{
+    width:100%;
+    background:#090d15;
+    color:white;
+    border:1px solid #343b4b;
+    border-radius:9px;
+    padding:13px;
+    margin-top:7px;
+    margin-bottom:15px;
+    font-size:14px;
 }
-
-.fill {
-    height: 100%;
-    background: #54d69b;
-    width: 0;
+textarea{min-height:75px;resize:vertical}
+label{
+    color:#b8bdc9;
+    font-size:12px;
+    letter-spacing:1px;
 }
-
-.grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 15px;
-}
-
-.box {
-    background: #151923;
-    border: 1px solid #292e3a;
-    padding: 17px;
-    border-radius: 14px;
-}
-
-.value {
-    font-size: 19px;
-    font-weight: bold;
-    margin-top: 8px;
-}
-
-.small {
-    font-size: 11px;
-    color: #9295a1;
-    letter-spacing: 1px;
-}
-
-.section {
-    margin-top: 27px;
-    font-weight: bold;
-    font-size: 18px;
-}
-
-.trade {
-    background: #151923;
-    border: 1px solid #292e3a;
-    border-radius: 12px;
-    padding: 14px;
-    margin-top: 10px;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-button {
-    background: #54d69b;
-    color: #08110d;
-    border: 0;
-    padding: 15px;
-    border-radius: 10px;
-    font-weight: bold;
-    width: 100%;
-    margin-top: 15px;
-    font-size: 14px;
-}
-
-button:disabled {
-    opacity: .6;
-}
-
-input, select, textarea {
-    width: 100%;
-    background: #090d15;
-    color: white;
-    border: 1px solid #343b4b;
-    border-radius: 9px;
-    padding: 13px;
-    margin-top: 7px;
-    margin-bottom: 15px;
-    font-size: 14px;
-}
-
-textarea {
-    min-height: 75px;
-    resize: vertical;
-}
-
-label {
-    color: #b8bdc9;
-    font-size: 12px;
-    letter-spacing: 1px;
-}
-
-#tradeMessage {
-    margin-top: 12px;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
+#tradeMessage{margin-top:12px;font-size:13px;line-height:1.5}
 </style>
 </head>
 
 <body>
-
 <div class="wrap">
 
-<div class="brand">
-𝐏𝐑𝐎𝐅.𝐗 | PRIVATE JOURNAL
-</div>
+<div class="brand">𝐏𝐑𝐎𝐅.𝐗 | PRIVATE JOURNAL</div>
 
 <h1>₦20K → ₦1M</h1>
-
-<div class="sub">
-LOGIC BEFORE PRECISION
-</div>
+<div class="sub">LOGIC BEFORE PRECISION</div>
 
 <div id="status" class="main">
 Connecting to your private journal...
@@ -354,28 +285,21 @@ Connecting to your private journal...
 <div id="content" style="display:none">
 
 <div class="main">
-
 <div class="small">CURRENT CAPITAL</div>
-
-<div class="amount" id="balance">
-₦20,000.00
-</div>
+<div class="amount" id="balance">₦20,000.00</div>
 
 <div class="track">
 <div class="fill" id="progress"></div>
 </div>
 
-<div class="sub" id="progressText">
-0% of target
-</div>
-
+<div class="sub" id="progressText">0% of target</div>
 </div>
 
 <div class="grid">
 
 <div class="box">
 <div class="small">NET PROFIT / LOSS</div>
-<div class="value" id="net">₦0</div>
+<div class="value" id="net">₦0.00</div>
 </div>
 
 <div class="box">
@@ -395,16 +319,12 @@ Connecting to your private journal...
 
 </div>
 
-<div class="section">
-➕ RECORD NEW TRADE
-</div>
+<div class="section">➕ RECORD NEW TRADE</div>
 
 <div class="main">
-
 <form id="tradeForm">
 
 <label>INSTRUMENT</label>
-
 <select id="symbol" required>
 <option>XAUUSD</option>
 <option>AUDUSD</option>
@@ -416,30 +336,25 @@ Connecting to your private journal...
 </select>
 
 <label>TRADE DIRECTION</label>
-
 <select id="side" required>
 <option>BUY</option>
 <option>SELL</option>
 </select>
 
 <label>TRADE RESULT</label>
-
 <select id="result" required>
 <option>WIN</option>
 <option>LOSS</option>
 </select>
 
 <label>PROFIT / LOSS CURRENCY</label>
-
 <select id="currency" onchange="toggleRate()" required>
 <option value="NGN">NGN (Naira)</option>
 <option value="USD">USD (Dollar)</option>
 </select>
 
 <div id="rateArea" style="display:none">
-
 <label>USD/NGN EXCHANGE RATE</label>
-
 <input
 id="rate"
 type="number"
@@ -447,11 +362,9 @@ min="0.01"
 step="any"
 placeholder="Enter exchange rate"
 >
-
 </div>
 
 <label>PROFIT / LOSS AMOUNT</label>
-
 <input
 id="amount"
 type="number"
@@ -462,51 +375,32 @@ required
 >
 
 <label>MISTAKE / FLAW</label>
-
-<textarea
-id="mistake"
-placeholder="What mistake did you notice?"
-></textarea>
+<textarea id="mistake" placeholder="What mistake did you notice?"></textarea>
 
 <label>LESSON LEARNED</label>
+<textarea id="note" placeholder="What did you learn?"></textarea>
 
-<textarea
-id="note"
-placeholder="What did you learn?"
-></textarea>
-
-<button type="submit" id="saveButton">
-SAVE TRADE
-</button>
+<button type="submit" id="saveButton">SAVE TRADE</button>
 
 <div id="tradeMessage"></div>
-
 </form>
-
 </div>
 
-<div class="section">
-RECENT TRADES
-</div>
-
+<div class="section">RECENT TRADES</div>
 <div id="history"></div>
 
-<button onclick="loadData()">
-↻ REFRESH DASHBOARD
-</button>
+<button onclick="loadData()">↻ REFRESH DASHBOARD</button>
 
 </div>
 </div>
 
 <script>
-
 const tg = window.Telegram.WebApp;
 
 tg.ready();
 tg.expand();
 
-function toggleRate() {
-
+function toggleRate(){
     const isUSD =
         document.getElementById("currency").value === "USD";
 
@@ -516,52 +410,41 @@ function toggleRate() {
     document.getElementById("rate").required = isUSD;
 }
 
-
-async function apiRequest(url, options = {}) {
-
-    return fetch(url, {
+async function apiRequest(url, options={}){
+    return fetch(url,{
         ...options,
-
-        headers: {
-            "X-Telegram-Init-Data": tg.initData,
+        headers:{
+            "X-Telegram-Init-Data":tg.initData,
             ...(options.headers || {})
         }
     });
 }
 
-
-async function loadData() {
+async function loadData(){
 
     const status = document.getElementById("status");
 
-    if (!tg.initData) {
-
+    if(!tg.initData){
         status.innerText =
             "Please open this dashboard using the button inside your Prof.X Telegram bot.";
-
         return;
     }
 
-    try {
-
+    try{
         const response = await apiRequest("/api/dashboard");
 
-        if (!response.ok) {
+        if(!response.ok){
             throw new Error("Access denied");
         }
 
         const d = await response.json();
 
         status.style.display = "none";
-
         document.getElementById("content").style.display = "block";
 
         document.getElementById("balance").innerText = d.balance;
         document.getElementById("net").innerText = d.net;
-
-        document.getElementById("winrate").innerText =
-            d.win_rate + "%";
-
+        document.getElementById("winrate").innerText = d.win_rate + "%";
         document.getElementById("trades").innerText = d.total;
         document.getElementById("days").innerText = d.days;
 
@@ -572,111 +455,74 @@ async function loadData() {
             d.progress + "% of ₦1,000,000 target";
 
         const history = document.getElementById("history");
-
         history.replaceChildren();
 
-        if (!d.history.length) {
-
+        if(!d.history.length){
             const empty = document.createElement("div");
-
             empty.className = "trade";
             empty.innerText = "No trades recorded yet.";
-
             history.appendChild(empty);
-
-        } else {
-
-            d.history.forEach(t => {
-
+        }else{
+            d.history.forEach(t=>{
                 const item = document.createElement("div");
-
                 item.className = "trade";
 
                 const heading = document.createElement("b");
-
                 heading.innerText = t.symbol + " · " + t.date;
 
                 const details = document.createElement("div");
-
                 details.innerText =
                     t.side + " · " + t.result + " · " + t.impact;
 
-                item.append(heading, details);
-
+                item.append(heading,details);
                 history.appendChild(item);
-
             });
         }
 
-    } catch (error) {
-
+    }catch(error){
         status.innerText =
             "Unable to verify access. Please reopen the dashboard from your Telegram bot.";
-
     }
 }
 
-
 document.getElementById("tradeForm").addEventListener(
     "submit",
-    async function(e) {
+    async function(e){
 
         e.preventDefault();
 
         const button = document.getElementById("saveButton");
         const message = document.getElementById("tradeMessage");
-
-        const currency =
-            document.getElementById("currency").value;
+        const currency = document.getElementById("currency").value;
 
         const payload = {
-
-            symbol: document.getElementById("symbol").value,
-
-            side: document.getElementById("side").value,
-
-            result: document.getElementById("result").value,
-
-            currency: currency,
-
-            amount: Number(
-                document.getElementById("amount").value
-            ),
-
-            rate: currency === "USD"
+            symbol:document.getElementById("symbol").value,
+            side:document.getElementById("side").value,
+            result:document.getElementById("result").value,
+            currency:currency,
+            amount:Number(document.getElementById("amount").value),
+            rate:currency === "USD"
                 ? Number(document.getElementById("rate").value)
                 : 1,
-
-            mistake: document.getElementById("mistake").value,
-
-            note: document.getElementById("note").value
-
+            mistake:document.getElementById("mistake").value,
+            note:document.getElementById("note").value
         };
 
         button.disabled = true;
         button.innerText = "SAVING...";
         message.innerText = "";
 
-        try {
-
-            const response = await apiRequest("/api/trade", {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify(payload)
-
+        try{
+            const response = await apiRequest("/api/trade",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify(payload)
             });
 
             const data = await response.json();
 
-            if (!response.ok) {
-                throw new Error(
-                    data.detail || "Unable to save trade."
-                );
+            if(!response.ok){
+                throw new Error(data.detail || "Unable to save trade.");
             }
 
             message.innerText =
@@ -686,36 +532,29 @@ document.getElementById("tradeForm").addEventListener(
                 data.balance;
 
             document.getElementById("tradeForm").reset();
-
             toggleRate();
 
             await loadData();
 
-        } catch (error) {
-
+        }catch(error){
             message.innerText = "Error: " + error.message;
-
-        } finally {
-
+        }finally{
             button.disabled = false;
             button.innerText = "SAVE TRADE";
-
         }
-
     }
 );
 
 loadData();
-
 </script>
 
 </body>
 </html>""")
 
 
-# ==================================
+# ==========================================
 # DASHBOARD API
-# ==================================
+# ==========================================
 
 @web.get("/api/dashboard")
 async def dashboard(
@@ -762,7 +601,6 @@ async def dashboard(
         "total": total,
         "days": days,
         "progress": progress,
-
         "history": [
             {
                 "date": row["date"],
@@ -776,9 +614,9 @@ async def dashboard(
     }
 
 
-# ==================================
-# WEBSITE RECORD-TRADE API
-# ==================================
+# ==========================================
+# WEBSITE TRADE RECORDING API
+# ==========================================
 
 @web.post("/api/trade")
 async def website_record_trade(
@@ -796,7 +634,6 @@ async def website_record_trade(
     try:
         amount = float(payload.get("amount", 0))
         rate = float(payload.get("rate", 1))
-
     except (TypeError, ValueError):
         raise HTTPException(
             status_code=400,
@@ -855,17 +692,8 @@ async def website_record_trade(
     conn.execute("""
         INSERT INTO trades
         (
-            user_id,
-            date,
-            symbol,
-            side,
-            result,
-            currency,
-            amount,
-            rate,
-            naira,
-            mistake,
-            note
+            user_id, date, symbol, side, result,
+            currency, amount, rate, naira, mistake, note
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
@@ -892,14 +720,15 @@ async def website_record_trade(
     }
 
 
-# ==================================
-# TELEGRAM BOT
-# ==================================
+# ==========================================
+# TELEGRAM BOT START
+# ==========================================
 
-async def start(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE
-):
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+
+    if not owner_only(update):
+        await update.message.reply_text("Private access only.")
+        return
 
     dashboard_keyboard = InlineKeyboardMarkup([[
         InlineKeyboardButton(
@@ -926,16 +755,20 @@ async def start(
     )
 
 
-# ==================================
+# ==========================================
 # TELEGRAM TRADE RECORDING
-# ==================================
+# ==========================================
 
 async def trade(update, context):
+
+    if not owner_only(update):
+        await update.message.reply_text("Private access only.")
+        return ConversationHandler.END
 
     context.user_data.clear()
 
     await update.message.reply_text(
-        "Which instrument? XAUUSD, BTCUSD, AUDUSD or US30"
+        "Which instrument? XAUUSD, AUDUSD, BTCUSD or US30"
     )
 
     return SYMBOL
@@ -943,9 +776,7 @@ async def trade(update, context):
 
 async def get_symbol(update, context):
 
-    context.user_data["symbol"] = (
-        update.message.text.upper().strip()
-    )
+    context.user_data["symbol"] = update.message.text.upper().strip()
 
     await update.message.reply_text("BUY or SELL?")
 
@@ -993,11 +824,9 @@ async def get_currency(update, context):
     context.user_data["currency"] = value
 
     if value == "USD":
-
         await update.message.reply_text(
             "Enter USD/NGN exchange rate."
         )
-
         return RATE
 
     context.user_data["rate"] = 1
@@ -1012,7 +841,6 @@ async def get_currency(update, context):
 async def get_rate(update, context):
 
     try:
-
         rate = float(
             update.message.text.replace(",", "").strip()
         )
@@ -1021,6 +849,11 @@ async def get_rate(update, context):
             raise ValueError
 
     except ValueError:
-
         await update.message.reply_text(
-            "Enter a valid e
+            "Enter a valid exchange rate."
+        )
+        return RATE
+
+    context.user_data["rate"] = rate
+
+    await update.message.reply_text("Enter amount
