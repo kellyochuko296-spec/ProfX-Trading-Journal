@@ -124,15 +124,40 @@ async def handle(update, context):
         await update.message.reply_text("Currency? NGN or USD")
         return
 
-    if step == "currency":
-        currency = msg.upper()
-        if currency not in ["NGN", "USD"]:
-            await update.message.reply_text("Enter NGN or USD.")
-            return
-        context.user_data["currency"] = currency
+    
+if step == "currency":
+    currency = msg.upper()
+    if currency not in ["NGN", "USD"]:
+        await update.message.reply_text("Enter NGN or USD.")
+        return
+
+    context.user_data["currency"] = currency
+
+    if currency == "USD":
+        context.user_data["step"] = "fx_rate"
+        await update.message.reply_text(
+            "Enter the USD/NGN exchange rate. Example: 1500"
+        )
+    else:
         context.user_data["step"] = "amount"
         await update.message.reply_text("Enter profit/loss amount:")
+
+    return
+
+if step == "fx_rate":
+    try:
+        rate = float(msg.replace(",", ""))
+        if rate <= 0:
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text("Enter a valid exchange rate.")
         return
+
+    context.user_data["fx_rate"] = rate
+    context.user_data["step"] = "amount"
+    await update.message.reply_text("Enter profit/loss amount in USD:")
+    return
+
 
     if step == "amount":
         try:
